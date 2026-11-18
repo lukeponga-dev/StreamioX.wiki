@@ -46,4 +46,43 @@ Key registrations:
 ### Catalog and search  
   
 `CatalogService` selects providers declaring the `catalog` resource for the requested type:  
+
+/catalog/{type}/{catalogId}.json
+
+  
+Search is only sent to catalogs advertising a `search` extra. Results are merged, duplicate IDs filtered, and per-provider failures isolated.  
+  
+### Stream resolution  
+  
+1. Type + content ID go to `StreamService`.  
+2. Providers declaring `stream` with matching type/ID support are selected.  
+3. Each is queried via `/stream/{type}/{id}.json` concurrently.  
+4. Provider failures are isolated; successful results surface while slower providers continue.  
+5. Responses are cached briefly in memory. A stream may be a direct HTTP source or torrent-backed.  
+  
+## Authentication and account sync  
+  
+`AuthService` supports device-link flow (QR/browser approval + polling), email/password login, auth-key login, profile refresh, logout, and import/export of the account add-on collection.  
+  
+- Auth keys persist in Windows `PasswordVault` (with legacy LocalSettings migration).  
+- Sync is conservative: if remote descriptors can't be imported, the remote collection is not overwritten with a partial local list.  
+- Only HTTP(S) manifest transports are imported; legacy/IPFS transports need dedicated adapters.  
+  
+## Serialization and NativeAOT  
+  
+`StremioClient` uses `System.Text.Json` with `StremioJsonContext` as the type-info resolver. New serialized model types **must** be registered in the source-generated context — reflection-based serialization is restricted under NativeAOT.  
+  
+## Navigation  
+  
+Routes: Home, Discover, Library, Search, Add-ons, Settings, Details, Player, Diagnostics. The shell and navigation service own transitions; feature pages should not add parallel navigation.  
+  
+## Native bridge boundary  
+  
+The managed app calls three exports from `streamio_torrent_bridge.dll`:  
+  
+- `streamio_torrent_bridge_start`  
+- `streamio_torrent_bridge_stop`  
+- `streamio_torrent_bridge_last_error`  
+  
+The server starts with explicit app-container-safe config/cache paths. Keep C# `LibraryImport` declarations aligned with the Rust exports.  
   
